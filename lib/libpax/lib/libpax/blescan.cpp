@@ -4,6 +4,13 @@
 #include "blescan.h"
 #include "libpax.h"
 
+#include <stdio.h>
+#include <map>
+#include <string>
+
+static std::map<std::string, uint32_t> ble_last_seen;
+static const uint32_t BLE_LOG_INTERVAL = 60;  // seconds
+
 #ifndef BLESCANWINDOW
 #define BLESCANWINDOW 80  // [milliseconds]
 #endif
@@ -181,11 +188,30 @@ void hci_evt_process(void *pvParameters) {
           // Count each advertising report within rssi threshold
           for (uint8_t i = 0; i < num_responses; i += 1) {
             rssi = -(0xFF - queue_data[data_ptr++]);
-            if (ble_rssi_threshold && (rssi < ble_rssi_threshold))
-              continue;  // do not count weak signal mac
-            else {
-              mac_add(addr + 6 * i, MAC_SNIFF_BLE);
+
+            if (ble_rssi_threshold && (rssi < ble_rssi_threshold)) {
+              continue;
             }
+
+            char macstr[18];
+
+            snprintf(macstr, sizeof(macstr), "%02X:%02X:%02X:%02X:%02X:%02X",
+                     addr[6 * i + 0], addr[6 * i + 1], addr[6 * i + 2],
+                     addr[6 * i + 3], addr[6 * i + 4], addr[6 * i + 5]);
+
+            uint32_t now = esp_timer_get_time() / 1000000ULL;
+
+            auto it = ble_last_seen.find(macstr);
+
+            if (it == ble_last_seen.end() ||
+                (now - it->second) >= BLE_LOG_INTERVAL) {
+              ble_last_seen[macstr] = now;
+
+              ESP_LOGI(TAG, "CSV,%lu,ble,%s,%d", (unsigned long)now, macstr,
+                       rssi);
+            }
+
+            mac_add(addr + 6 * i, MAC_SNIFF_BLE);
           }
 
         // freeing all spaces allocated
@@ -221,7 +247,7 @@ void start_BLE_scan(uint16_t blescantime, uint16_t blescanwindow,
     }
 
     /* start HCI event processor task with prio 1 on core 0 */
-    xTaskCreatePinnedToCore(&hci_evt_process, "hci_evt_process", 2048, NULL, 1,
+    xTaskCreatePinnedToCore(&hci_evt_process, "hci_evt_process", 6144, NULL, 1,
                             &hci_eventprocessor, 0);
 
     esp_vhci_host_register_callback(&vhci_host_cb);
@@ -252,7 +278,7 @@ void start_BLE_scan(uint16_t blescantime, uint16_t blescanwindow,
             hci_cmd_send_ble_scan_start();
             ++cmd_cnt;
             break;
-            
+
           // all commands done
           default:
             continue_commands = 0;

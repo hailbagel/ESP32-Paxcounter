@@ -294,13 +294,13 @@ void setup() {
   configuration.wificounter = cfg.wifiscan;
   configuration.wifi_channel_map = cfg.wifichanmap;
   configuration.wifi_channel_switch_interval = cfg.wifichancycle;
-  configuration.wifi_rssi_threshold = cfg.rssilimit;
+  configuration.wifi_rssi_threshold = -80;
   ESP_LOGI(TAG, "WIFISCAN: %s", cfg.wifiscan ? "on" : "off");
 
   // configure BLE sniffing
   configuration.blecounter = cfg.blescan;
   configuration.blescantime = cfg.blescantime;
-  configuration.ble_rssi_threshold = cfg.rssilimit;
+  configuration.ble_rssi_threshold = -80;
   ESP_LOGI(TAG, "BLESCAN: %s", cfg.blescan ? "on" : "off");
 
   int config_update = libpax_update_config(&configuration);

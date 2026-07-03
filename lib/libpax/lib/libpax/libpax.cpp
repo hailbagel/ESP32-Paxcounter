@@ -74,7 +74,7 @@ IRAM_ATTR int mac_add(uint8_t *paddr, snifftype_t sniff_type) {
   //         paddr[1], paddr[2], paddr[3], paddr[4], paddr[5], *id);
     
   // if it is NOT a locally administered ("random") mac, we don't count it
-  if (!(paddr[0] & 0b10)) return false;
+  //if (!(paddr[0] & 0b10)) return false;
   
   int added = add_to_bucket(*id);
 

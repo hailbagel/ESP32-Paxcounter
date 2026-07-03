@@ -29,9 +29,15 @@ Which in turn is based of Łukasz Marcin Podkalicki's ESP32/016 WiFi Sniffer
  * https://github.com/lpodkalicki/blog/tree/master/esp32/016_wifi_sniffer
 
 */
+#include "wifiscan.h"
+#include <stdio.h>
+#include <map>
+#include <string>
 #include "globals.h"
 #include "libpax.h"
-#include "wifiscan.h"
+
+static std::map<std::string, uint32_t> wifi_last_seen;
+static const uint32_t WIFI_LOG_INTERVAL = 60;
 
 TimerHandle_t WifiChanTimer;
 int initialized_wifi = 0;
@@ -48,11 +54,30 @@ static IRAM_ATTR void wifi_sniffer_packet_handler(
   const wifi_ieee80211_packet_t* ipkt = (wifi_ieee80211_packet_t*)ppkt->payload;
   const wifi_ieee80211_mac_hdr_t* hdr = &ipkt->hdr;
 
-  if ((wifi_rssi_threshold) &&
-      (ppkt->rx_ctrl.rssi < wifi_rssi_threshold))  // rssi is negative value
-    return;
-  else
-    mac_add((uint8_t*)hdr->addr2, MAC_SNIFF_WIFI);
+  if ((wifi_rssi_threshold) && (ppkt->rx_ctrl.rssi < wifi_rssi_threshold)) {
+        return;
+  }
+
+  const int rssi = ppkt->rx_ctrl.rssi;
+
+  char macstr[18];
+
+  snprintf(macstr, sizeof(macstr), "%02X:%02X:%02X:%02X:%02X:%02X",
+           hdr->addr2[0], hdr->addr2[1], hdr->addr2[2], hdr->addr2[3],
+           hdr->addr2[4], hdr->addr2[5]);
+
+  uint32_t now = esp_timer_get_time() / 1000000ULL;
+
+  auto it = wifi_last_seen.find(macstr);
+
+  if (it == wifi_last_seen.end() || (now - it->second) >= WIFI_LOG_INTERVAL) {
+    wifi_last_seen[macstr] = now;
+
+    ESP_LOGI(TAG, "CSV,%lu,wifi,%s,%d,%d", (unsigned long)now, macstr, rssi,
+             channel);
+  }
+
+  mac_add((uint8_t*)hdr->addr2, MAC_SNIFF_WIFI);
 }
 
 // Software-timer driven Wifi channel rotation callback function
@@ -85,6 +110,7 @@ void set_wifi_channels(uint16_t set_channels_map) {
 void set_wifi_rssi_filter(int set_rssi_threshold) {
   wifi_rssi_threshold = set_rssi_threshold;
 }
+
 
 void wifi_sniffer_init(uint16_t wifi_channel_switch_interval) {
 #ifdef LIBPAX_WIFI

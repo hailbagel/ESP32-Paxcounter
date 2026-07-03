@@ -72,6 +72,11 @@ void sendData() {
   ESP_LOGD(TAG, "Sending count results: pax=%d / wifi=%d / ble=%d", count.pax,
            count.wifi_count, count.ble_count);
 
+  ESP_LOGI(TAG, "LIVE COUNT: PAX=%d WIFI=%d BLE=%d",
+         count.pax,
+         count.wifi_count,
+         count.ble_count);
+
   while (bitmask) {
     switch (bitmask & mask) {
     case COUNT_DATA:
