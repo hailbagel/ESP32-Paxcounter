@@ -78,6 +78,7 @@ BME_IRQ         <- setBMEIRQ() <- Ticker.h
 
 // Basic Config
 #include "main.h"
+#include "webstatus.h"
 
 char clientId[20] = {0}; // unique ClientID
 
@@ -86,9 +87,9 @@ void setup() {
 
   // Reduce power consumption (optional)
   // This reduces the power consumption with about 50 mWatt.
-  // Typically a TTGO T-beam v1.0 uses 660 mWatt when the CPU frequency is set to 80 MHz.
-  // When left running at 240 mHz, the power consumption is about 710 - 730 mWatt.
-  // Higher CPU speed may be preferred for wifi & ble sniffing.
+  // Typically a TTGO T-beam v1.0 uses 660 mWatt when the CPU frequency is set
+  // to 80 MHz. When left running at 240 mHz, the power consumption is about 710
+  // - 730 mWatt. Higher CPU speed may be preferred for wifi & ble sniffing.
   //
   // setCpuFrequencyMhz(80);
 
@@ -154,8 +155,7 @@ void setup() {
              ESP.getFlashChipSpeed());
     ESP_LOGI(TAG, "Wifi/BT software coexist version %s",
              esp_coex_version_get());
-    ESP_LOGI(TAG, "Wifi STA MAC: %s",
-             WiFi.macAddress().c_str());
+    ESP_LOGI(TAG, "Wifi STA MAC: %s", WiFi.macAddress().c_str());
 
 #if (HAS_LORA)
     ESP_LOGI(TAG, "IBM LMIC version %d.%d.%d", LMIC_VERSION_MAJOR,
@@ -262,6 +262,7 @@ void setup() {
   strcat_P(features, " BATT");
   calibrate_voltage();
   batt_level = read_battlevel();
+  startWebStatus();
 #ifdef HAS_IP5306
   printIP5306Stats();
 #endif
@@ -285,6 +286,7 @@ void setup() {
     start_boot_menu();
 
   // start libpax lib (includes timer to trigger cyclic senddata)
+
   ESP_LOGI(TAG, "Starting libpax...");
   struct libpax_config_t configuration;
   libpax_default_config(&configuration);

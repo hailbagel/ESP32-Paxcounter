@@ -34,8 +34,12 @@ void IRAM_ATTR PMUIRQ() { doIRQ(PMU_IRQ); }
 void PMU_powerevent_IRQ(void) {
   pmu->getIrqStatus();
 
-  if (pmu->isBatInsertIrq())
+  if (pmu->isBatInsertIrq()) {
     ESP_LOGI(TAG, "Battery is connected.");
+
+    ESP_LOGI(TAG, "After insert: V=%u P=%u", pmu->getBattVoltage(),
+             pmu->getBatteryPercent());
+  }
   if (pmu->isBatRemoveIrq())
     ESP_LOGI(TAG, "Battery was removed.");
   if (pmu->isBatChargeStartIrq())
@@ -43,18 +47,19 @@ void PMU_powerevent_IRQ(void) {
   if (pmu->isBatChargeDoneIrq())
     ESP_LOGI(TAG, "Battery charging done.");
 
-  #ifdef XPOWERS_CHIP_AXP192
+#ifdef XPOWERS_CHIP_AXP192
   if (axp192->isVbusOverVoltageIrq())
     ESP_LOGI(TAG, "USB voltage %.2fV too high.", pmu->getVbusVoltage() / 1000);
   if (pmu->isVbusInsertIrq())
-    ESP_LOGI(TAG, "USB plugged, %.2fV @ %.0mA", pmu->getVbusVoltage() / 1000, axp192->getVbusCurrent());
+    ESP_LOGI(TAG, "USB plugged, %.2fV @ %.0mA", pmu->getVbusVoltage() / 1000,
+             axp192->getVbusCurrent());
   if (pmu->isVbusRemoveIrq())
     ESP_LOGI(TAG, "USB unplugged.");
   if (axp192->isBattTempLowIrq())
     ESP_LOGI(TAG, "Battery high temperature.");
   if (axp192->isBattTempHighIrq())
     ESP_LOGI(TAG, "Battery low temperature.");
-  #endif // XPOWERS_CHIP_AXP192
+#endif // XPOWERS_CHIP_AXP192
 
   // PEK button handling:
   // long press -> shutdown power, must be exited by another longpress
@@ -96,44 +101,50 @@ void PMU_power(pmu_power_t powerlevel) {
     break;
   case pmu_power_on:
   default:
-  if (pmu->getChipModel() == XPOWERS_AXP192) {
-    pmu->enablePowerOutput(XPOWERS_LDO2);
-    pmu->enablePowerOutput(XPOWERS_LDO3);
-  }
-  if (pmu->getChipModel() == XPOWERS_AXP2101) {
-    pmu->enablePowerOutput(XPOWERS_ALDO2);
-    pmu->enablePowerOutput(XPOWERS_ALDO2);
-    pmu->enablePowerOutput(XPOWERS_ALDO3);
-    pmu->enablePowerOutput(XPOWERS_ALDO4);
-    pmu->enablePowerOutput(XPOWERS_DCDC3);
-    pmu->enablePowerOutput(XPOWERS_BLDO1);
-  }
-  pmu->setChargingLedMode(XPOWERS_CHG_LED_ON);
-  break;
+    if (pmu->getChipModel() == XPOWERS_AXP192) {
+      pmu->enablePowerOutput(XPOWERS_LDO2);
+      pmu->enablePowerOutput(XPOWERS_LDO3);
+    }
+    if (pmu->getChipModel() == XPOWERS_AXP2101) {
+      pmu->enablePowerOutput(XPOWERS_ALDO2);
+      pmu->enablePowerOutput(XPOWERS_ALDO2);
+      pmu->enablePowerOutput(XPOWERS_ALDO3);
+      pmu->enablePowerOutput(XPOWERS_ALDO4);
+      pmu->enablePowerOutput(XPOWERS_DCDC3);
+      pmu->enablePowerOutput(XPOWERS_BLDO1);
+    }
+    pmu->setChargingLedMode(XPOWERS_CHG_LED_ON);
+    break;
   }
 }
 
 void PMU_showstatus(void) {
-  if (pmu->isBatteryConnect())
+
+  ESP_LOGI(TAG, "BAT detect=%d voltage=%u percent=%u charging=%d",
+           pmu->isBatteryConnect(), pmu->getBattVoltage(),
+           pmu->getBatteryPercent(), pmu->isCharging());
+  if (pmu->getBattVoltage() > 3000)
     if (pmu->isCharging())
-    #ifdef XPOWERS_CHIP_AXP192
+#ifdef XPOWERS_CHIP_AXP192
       ESP_LOGI(TAG, "Battery charging, %.2fV @ %.0fmAh",
-               pmu->getBattVoltage() / 1000.0, axp192->getBatteryChargeCurrent());
-    #else
+               pmu->getBattVoltage() / 1000.0,
+               axp192->getBatteryChargeCurrent());
+#else
       ESP_LOGI(TAG, "Battery charging");
-    #endif
+#endif
     else
       ESP_LOGI(TAG, "Battery not charging");
   else
-    ESP_LOGI(TAG, "Battery not present");
+    ESP_LOGI(TAG, "Battery not present? voltage=%u percent=%u",
+             pmu->getBattVoltage(), pmu->getBatteryPercent());
 
   if (pmu->isVbusIn())
-  #ifdef XPOWERS_CHIP_AXP192
+#ifdef XPOWERS_CHIP_AXP192
     ESP_LOGI(TAG, "USB powered, %.0fmW",
              pmu->getVbusVoltage() / 1000 * axp192->getVbusCurrent());
-  #else
+#else
     ESP_LOGI(TAG, "USB powered");
-  #endif
+#endif
   else
     ESP_LOGI(TAG, "USB not present");
 }
@@ -143,102 +154,100 @@ void PMU_init(void) {
   if (!pmu->init()) {
     ESP_LOGE(TAG, "PMU initialization failed");
     return;
-  }
-  else {
+  } else {
     if (pmu->getChipModel() == XPOWERS_UNDEFINED) {
       ESP_LOGE(TAG, "PMU chip model undefined");
       return;
-    }
-    else {
+    } else {
       ESP_LOGI(TAG, "PMU initialized, chip model %d", pmu->getChipModel());
     }
   }
-  // configure PMU settings
-  #ifdef XPOWERS_CHIP_AXP192 // settings for T-Beam 1.0/1.1
-    axp192->enableCoulomb();
+// configure PMU settings
+#ifdef XPOWERS_CHIP_AXP192 // settings for T-Beam 1.0/1.1
+  axp192->enableCoulomb();
 
-    // lora power
-    pmu->setPowerChannelVoltage(XPOWERS_LDO2, 3300);
-    pmu->enablePowerOutput(XPOWERS_LDO2);
+  // lora power
+  pmu->setPowerChannelVoltage(XPOWERS_LDO2, 3300);
+  pmu->enablePowerOutput(XPOWERS_LDO2);
 
-    // oled power, must keep enabled, otherwise i2c bus will be blocked
-    pmu->setPowerChannelVoltage(XPOWERS_DCDC1, 3300);
-    pmu->enablePowerOutput(XPOWERS_DCDC1);
-    pmu->setProtectedChannel(XPOWERS_DCDC1);
+  // oled power, must keep enabled, otherwise i2c bus will be blocked
+  pmu->setPowerChannelVoltage(XPOWERS_DCDC1, 3300);
+  pmu->enablePowerOutput(XPOWERS_DCDC1);
+  pmu->setProtectedChannel(XPOWERS_DCDC1);
 
-    // gnss power
-    pmu->setPowerChannelVoltage(XPOWERS_LDO3, 3300);
-    pmu->enablePowerOutput(XPOWERS_LDO3);
-    
-    // esp32 power, must keep enabled
-    pmu->setProtectedChannel(XPOWERS_DCDC3);
-    
-    // disable unused channel
-    pmu->disablePowerOutput(XPOWERS_DCDC2);
+  // gnss power
+  pmu->setPowerChannelVoltage(XPOWERS_LDO3, 3300);
+  pmu->enablePowerOutput(XPOWERS_LDO3);
 
-    // set charging parameters according to user settings if we have (see power.h)
-    #ifdef PMU_CHG_CURRENT
-      pmu->setChargerConstantCurr(PMU_CHG_CURRENT);
-      pmu->setChargeTargetVoltage(PMU_CHG_CUTOFF);
-    #else
-      pmu->setChargerConstantCurr(XPOWERS_AXP192_CHG_CUR_450MA);
-      pmu->setChargeTargetVoltage(XPOWERS_AXP192_CHG_VOL_4V2);
-    #endif
+  // esp32 power, must keep enabled
+  pmu->setProtectedChannel(XPOWERS_DCDC3);
 
-    // set pmu operating voltages
-    pmu->setSysPowerDownVoltage(2700);
-    pmu->setVbusVoltageLimit(XPOWERS_AXP192_VBUS_VOL_LIM_4V5);
-    pmu->setVbusCurrentLimit(XPOWERS_AXP192_VBUS_CUR_LIM_OFF);
-    
-  #elif defined XPOWERS_CHIP_AXP2101 // settings for T-Beam 1.2 & T-Supreme
-    axp2101->fuelGaugeControl(true, true);
-    axp2101->setPrechargeCurr(XPOWERS_AXP2101_PRECHARGE_50MA);
-    axp2101->setChargerTerminationCurr(XPOWERS_AXP2101_CHG_ITERM_25MA);
+  // disable unused channel
+  pmu->disablePowerOutput(XPOWERS_DCDC2);
 
-    // gnss power
-    pmu->setPowerChannelVoltage(XPOWERS_ALDO4, 3300);
-    pmu->enablePowerOutput(XPOWERS_ALDO4);
+// set charging parameters according to user settings if we have (see power.h)
+#ifdef PMU_CHG_CURRENT
+  pmu->setChargerConstantCurr(PMU_CHG_CURRENT);
+  pmu->setChargeTargetVoltage(PMU_CHG_CUTOFF);
+#else
+  pmu->setChargerConstantCurr(XPOWERS_AXP192_CHG_CUR_450MA);
+  pmu->setChargeTargetVoltage(XPOWERS_AXP192_CHG_VOL_4V2);
+#endif
 
-    // lora power
-    pmu->setPowerChannelVoltage(XPOWERS_ALDO3, 3300);
-    pmu->enablePowerOutput(XPOWERS_ALDO3);
+  // set pmu operating voltages
+  pmu->setSysPowerDownVoltage(2700);
+  pmu->setVbusVoltageLimit(XPOWERS_AXP192_VBUS_VOL_LIM_4V5);
+  pmu->setVbusCurrentLimit(XPOWERS_AXP192_VBUS_CUR_LIM_OFF);
 
-    // S3 core m.2 interface
-    pmu->setPowerChannelVoltage(XPOWERS_DCDC3, 3300);
-    pmu->enablePowerOutput(XPOWERS_DCDC3);
+#elif defined XPOWERS_CHIP_AXP2101 // settings for T-Beam 1.2 & T-Supreme
+  axp2101->fuelGaugeControl(true, true);
+  axp2101->setPrechargeCurr(XPOWERS_AXP2101_PRECHARGE_50MA);
+  axp2101->setChargerTerminationCurr(XPOWERS_AXP2101_CHG_ITERM_25MA);
 
-    // sensor power
-    pmu->setPowerChannelVoltage(XPOWERS_ALDO2, 3300);
-    pmu->enablePowerOutput(XPOWERS_ALDO2);
+  // gnss power
+  pmu->setPowerChannelVoltage(XPOWERS_ALDO4, 3300);
+  pmu->enablePowerOutput(XPOWERS_ALDO4);
 
-    // 6-axis , magnetometer ,bme280 , oled power
-    pmu->setPowerChannelVoltage(XPOWERS_ALDO1, 3300);
-    pmu->enablePowerOutput(XPOWERS_ALDO1);
+  // lora power
+  pmu->setPowerChannelVoltage(XPOWERS_ALDO3, 3300);
+  pmu->enablePowerOutput(XPOWERS_ALDO3);
 
-    // sdcard power
-    pmu->setPowerChannelVoltage(XPOWERS_BLDO1, 3300);
-    pmu->enablePowerOutput(XPOWERS_BLDO1);
+  // S3 core m.2 interface
+  pmu->setPowerChannelVoltage(XPOWERS_DCDC3, 3300);
+  pmu->enablePowerOutput(XPOWERS_DCDC3);
 
-    // pmu->setPowerChannelVoltage(XPOWERS_DCDC4, 3300);
-    // pmu->enablePowerOutput(XPOWERS_DCDC4);
+  // sensor power
+  pmu->setPowerChannelVoltage(XPOWERS_ALDO2, 3300);
+  pmu->enablePowerOutput(XPOWERS_ALDO2);
 
-    // unused channels
-    pmu->disablePowerOutput(XPOWERS_DCDC2);
-    pmu->disablePowerOutput(XPOWERS_DCDC5);
-    pmu->disablePowerOutput(XPOWERS_DLDO1);
-    pmu->disablePowerOutput(XPOWERS_DLDO2);
-    pmu->disablePowerOutput(XPOWERS_VBACKUP);
+  // 6-axis , magnetometer ,bme280 , oled power
+  pmu->setPowerChannelVoltage(XPOWERS_ALDO1, 3300);
+  pmu->enablePowerOutput(XPOWERS_ALDO1);
 
-    // set charging parameters according to user settings if we have (see power.h)
-    #ifdef PMU_CHG_CURRENT
-      pmu->setChargerConstantCurr(PMU_CHG_CURRENT);
-      pmu->setChargeTargetVoltage(PMU_CHG_CUTOFF);
-    #else
-      pmu->setChargerConstantCurr(XPOWERS_AXP2101_CHG_CUR_500MA);
-      pmu->setChargeTargetVoltage(XPOWERS_AXP2101_CHG_VOL_4V2);
-    #endif
-  
-  #endif
+  // sdcard power
+  pmu->setPowerChannelVoltage(XPOWERS_BLDO1, 3300);
+  pmu->enablePowerOutput(XPOWERS_BLDO1);
+
+  // pmu->setPowerChannelVoltage(XPOWERS_DCDC4, 3300);
+  // pmu->enablePowerOutput(XPOWERS_DCDC4);
+
+  // unused channels
+  pmu->disablePowerOutput(XPOWERS_DCDC2);
+  pmu->disablePowerOutput(XPOWERS_DCDC5);
+  pmu->disablePowerOutput(XPOWERS_DLDO1);
+  pmu->disablePowerOutput(XPOWERS_DLDO2);
+  pmu->disablePowerOutput(XPOWERS_VBACKUP);
+
+// set charging parameters according to user settings if we have (see power.h)
+#ifdef PMU_CHG_CURRENT
+  pmu->setChargerConstantCurr(PMU_CHG_CURRENT);
+  pmu->setChargeTargetVoltage(PMU_CHG_CUTOFF);
+#else
+  pmu->setChargerConstantCurr(XPOWERS_AXP2101_CHG_CUR_500MA);
+  pmu->setChargeTargetVoltage(XPOWERS_AXP2101_CHG_VOL_4V2);
+#endif
+
+#endif
 
   // configure PEK button settings
   pmu->setPowerKeyPressOffTime(XPOWERS_POWEROFF_4S);
@@ -254,22 +263,21 @@ void PMU_init(void) {
   pmu->enableSystemVoltageMeasure();
 
 #ifdef PMU_INT
-    pinMode(PMU_INT, INPUT_PULLUP);
-    attachInterrupt(digitalPinToInterrupt(PMU_INT), PMUIRQ, FALLING);
-    // disable all interrupts
-    pmu->disableIRQ(XPOWERS_ALL_INT);
-    // clear all interrupt flags
-    pmu->clearIrqStatus();
-    // enable the required interrupt function
-    pmu->enableIRQ(XPOWERS_BATTERY_INSERT_INT |
-                  XPOWERS_BATTERY_REMOVE_INT | // battery state
-                  XPOWERS_USB_INSERT_INT |
-                  XPOWERS_USB_REMOVE_INT | // USB state
-                  XPOWERS_PWR_BTN_CLICK_INT |
-                  XPOWERS_PWR_BTN_LONGPRESSED_INT | // Power button
-                  XPOWERS_CHARGE_DONE_INT |
-                  XPOWERS_CHARGE_START_INT // Battery charging state
-    );
+  pinMode(PMU_INT, INPUT_PULLUP);
+  attachInterrupt(digitalPinToInterrupt(PMU_INT), PMUIRQ, FALLING);
+  // disable all interrupts
+  pmu->disableIRQ(XPOWERS_ALL_INT);
+  // clear all interrupt flags
+  pmu->clearIrqStatus();
+  // enable the required interrupt function
+  pmu->enableIRQ(XPOWERS_BATTERY_INSERT_INT |
+                 XPOWERS_BATTERY_REMOVE_INT | // battery state
+                 XPOWERS_USB_INSERT_INT | XPOWERS_USB_REMOVE_INT | // USB state
+                 XPOWERS_PWR_BTN_CLICK_INT |
+                 XPOWERS_PWR_BTN_LONGPRESSED_INT | // Power button
+                 XPOWERS_CHARGE_DONE_INT |
+                 XPOWERS_CHARGE_START_INT // Battery charging state
+  );
 #endif // PMU_INT
 
   // switch power rails on
@@ -364,7 +372,20 @@ int8_t read_battlevel(mapFn_t mapFunction) {
 #ifdef HAS_IP5306
   batt_percent = IP5306_GetBatteryLevel();
 #elif defined HAS_PMU
+
+  static uint8_t last_valid_percent = 0;
+
   batt_percent = pmu->getBatteryPercent();
+
+  if (batt_percent <= 100) {
+    last_valid_percent = batt_percent;
+  } else {
+    batt_percent = last_valid_percent;
+  }
+
+  ESP_LOGI(TAG, "READ_BATT percent=%d voltage=%u detect=%d", batt_percent,
+           pmu->getBattVoltage(), pmu->isBatteryConnect());
+
 #else
   const uint16_t batt_voltage = read_voltage();
   if (batt_voltage <= BAT_MIN_VOLTAGE)

@@ -54,13 +54,13 @@ BB_SPI_LCD *dp = NULL;
 #endif
 
 #define DISPLAY_PAGE_PAX_PARAM_OVERVIEW 0
-#define DISPLAY_PAGE_PAX_LORAWAN_PARAM  1
-#define DISPLAY_PAGE_PAX_GPS_LAT_LONG   2
-#define DISPLAY_PAGE_BME280_680_VALUES  3
-#define DISPLAY_PAGE_TIME_OF_DAY        4
-#define DISPLAY_PAGE_POWER_OVERVIEW     5
-#define DISPLAY_PAGE_PAX_GRAPH          6
-#define DISPLAY_PAGE_BLANK_SCREEN       7
+#define DISPLAY_PAGE_PAX_LORAWAN_PARAM 1
+#define DISPLAY_PAGE_PAX_GPS_LAT_LONG 2
+#define DISPLAY_PAGE_BME280_680_VALUES 3
+#define DISPLAY_PAGE_TIME_OF_DAY 4
+#define DISPLAY_PAGE_POWER_OVERVIEW 5
+#define DISPLAY_PAGE_PAX_GRAPH 6
+#define DISPLAY_PAGE_BLANK_SCREEN 7
 
 void dp_setup(int contrast) {
 #if (HAS_DISPLAY) == 1 // I2C OLED
@@ -141,7 +141,7 @@ void dp_init(bool verbose) {
 #endif
 
 #endif // HAS_LORA
-  }    // verbose
+  } // verbose
 
   dp_power(cfg.screenon); // set display off if disabled
 } // dp_init
@@ -219,6 +219,7 @@ void dp_refresh(bool nextPage) {
 
     // line 4: Battery + GPS status + Wifi channel
     // B:a.bcV Sats:ab ch:ab
+
 #if (defined BAT_MEASURE_ADC || defined HAS_PMU || defined HAS_IP5306)
     if (batt_level > 0)
       dp->printf("Batt:%3u%% ", batt_level);
@@ -323,7 +324,7 @@ void dp_refresh(bool nextPage) {
     dp->setCursor(0, MY_DISPLAY_FIRSTLINE);
     if (gps.location.isUpdated()) {
       // When reading the GPS location, the updated flag is reset.
-      // However if we also need to send the GPS location data, 
+      // However if we also need to send the GPS location data,
       // we must know whether there has been an update since the last time
       // we sent the location.
       gps_location_isupdated = true;
@@ -377,109 +378,97 @@ void dp_refresh(bool nextPage) {
     break;
 
   // ---------- page 5: power overview ----------
-  case DISPLAY_PAGE_POWER_OVERVIEW:
-  {
+  case DISPLAY_PAGE_POWER_OVERVIEW: {
 #if defined(HAS_PMU) || defined(HAS_IP5306)
 
     dp_setFont(MY_FONT_STRETCHED); // 12x16px = 10 chars / line @ 4 lines
-  
-  #ifdef HAS_PMU
+
+#ifdef HAS_PMU
 
     if (pmu->isBatteryConnect()) {
       const float volt = static_cast<float>(pmu->getBattVoltage()) / 1000.0f;
-      dp->printf("Bat %5.3fV\r\n",
-                 volt);
+      dp->printf("Bat %5.3fV\r\n", volt);
 
-      // if we have charge current values, display it
-      #ifdef XPOWERS_CHIP_AXP192
+// if we have charge current values, display it
+#ifdef XPOWERS_CHIP_AXP192
       const bool charging = pmu->isCharging();
-      const float current_mA = charging 
-          ? axp192->getBatteryChargeCurrent()
-          : axp192->getBattDischargeCurrent();
+      const float current_mA = charging ? axp192->getBatteryChargeCurrent()
+                                        : axp192->getBattDischargeCurrent();
       const float power_mw = volt * current_mA;
       if (pmu->isVbusIn()) {
         dp_setFont(MY_FONT_NORMAL); // 8x8px = 16 chars / line @ 8 lines
         // When charging, no use of showing battery level
-        dp->printf("%4.0fmA @ %4.0fmW \r\n%16s\r\n%16s\r\n", 
-            current_mA,
-            power_mw,
-            charging ? "    charging    " : "      full      ",
-            "");
+        dp->printf("%4.0fmA @ %4.0fmW \r\n%16s\r\n%16s\r\n", current_mA,
+                   power_mw, charging ? "    charging    " : "      full      ",
+                   "");
       } else {
         // We have a few extra lines
         dp_setFont(MY_FONT_STRETCHED); // 12x16px = 10 chars / line @ 4 lines
 
-        dp->printf("%8.0fmA \r\n%8.0fmW \r\n", 
-            current_mA,
-            power_mw);
+        dp->printf("%8.0fmA \r\n%8.0fmW \r\n", current_mA, power_mw);
 
         dp_setFont(MY_FONT_NORMAL); // 8x8px = 16 chars / line @ 8 lines
 
         if (!charging) {
-          // Not charging with current_mA of 0mA is possible when the battery is nearly full
-          // Make sure we're not showing "-0mA" when USB connected but not charging.
-          dp->printf("%16s\r\n%3u%%%12s\r\n",
-              "",
-              pmu->getBatteryPercent(),
-              (current_mA > 1.0f) ? "discharging" : "full");
+          // Not charging with current_mA of 0mA is possible when the battery is
+          // nearly full Make sure we're not showing "-0mA" when USB connected
+          // but not charging.
+          dp->printf("%16s\r\n%3u%%%12s\r\n", "", pmu->getBatteryPercent(),
+                     (current_mA > 1.0f) ? "discharging" : "full");
         }
       }
-      #endif // AXP192
+#endif // AXP192
     } else {
       dp->printf("%-10s\r\n%-10s\r\n", "", "No Battery");
     }
 
-    #ifdef XPOWERS_CHIP_AXP192
+#ifdef XPOWERS_CHIP_AXP192
     // Do some averaging to make the displayed values less flipping around
     static float filtered_m_volt = -1.0f;
-    static float filtered_m_amp  = -1.0f;
+    static float filtered_m_amp = -1.0f;
     static float filtered_m_watt = -1.0f;
-    if (pmu->isVbusIn())
-    {
+    if (pmu->isVbusIn()) {
       if (filtered_m_volt < 0.0f)
         filtered_m_volt = pmu->getVbusVoltage();
       if (filtered_m_amp < 0.0f)
         filtered_m_amp = axp192->getVbusCurrent();
-      if (filtered_m_watt < 0.0f)  
+      if (filtered_m_watt < 0.0f)
         filtered_m_watt = filtered_m_volt * filtered_m_amp / 1000.0f;
       const float m_volt = pmu->getVbusVoltage();
-      const float m_amp  = axp192->getVbusCurrent();
+      const float m_amp = axp192->getVbusCurrent();
       filtered_m_volt = (3 * filtered_m_volt + m_volt) / 4;
-      filtered_m_amp  = (3 * filtered_m_amp + m_amp) / 4;
+      filtered_m_amp = (3 * filtered_m_amp + m_amp) / 4;
       const float m_watt = (filtered_m_volt * filtered_m_amp) / 1000.0f;
       filtered_m_watt = (7 * filtered_m_watt + m_watt) / 8;
 
       dp_setFont(MY_FONT_STRETCHED); // 12x16px = 10 chars / line @ 4 lines
 
-      dp->printf("USB %5.3fV \r\n",
-              filtered_m_volt / 1000.0f);
+      dp->printf("USB %5.3fV \r\n", filtered_m_volt / 1000.0f);
 
       dp_setFont(MY_FONT_NORMAL); // 8x8px = 16 chars / line @ 8 lines
-      dp->printf("%4.0fmA @ %4.0fmW \r\n",
-              filtered_m_amp,
-              filtered_m_watt);
+      dp->printf("%4.0fmA @ %4.0fmW \r\n", filtered_m_amp, filtered_m_watt);
     } else {
-      // Filtering adds some delayed response, so make sure to 
+      // Filtering adds some delayed response, so make sure to
       // force a full refresh when USB is reconnected
       filtered_m_volt = -1.0f;
-      filtered_m_amp  = -1.0f;
+      filtered_m_amp = -1.0f;
       filtered_m_watt = -1.0f;
       dp_setFont(MY_FONT_STRETCHED); // 12x16px = 10 chars / line @ 4 lines
       dp->printf("%11s\r\n%11s\r\n", "", "");
     }
-    #endif // AXP192
+#endif // AXP192
 
-  #else
+#else
 
     bool usb = IP5306_GetPowerSource();
     bool full = IP5306_GetBatteryFull();
     uint8_t level = IP5306_GetBatteryLevel();
     dp->printf("%-10s\r\n%-10s\r\nLvl: %3u%%\r\n",
-            usb ? "USB" : "BATTERY", // Power source
-            full ? "CHARGED" : (usb ? "CHARGING" : "DISCHARGE"), // State
-            level); // Battery level
+               usb ? "USB" : "BATTERY", // Power source
+               full ? "CHARGED" : (usb ? "CHARGING" : "DISCHARGE"), // State
+               level); // Battery level
 
-  #endif
+#endif
     dp_dump();
 #else  // skip this page
     DisplayPage++;

@@ -4,7 +4,6 @@
 // Basic config
 #include "cyclic.h"
 
-
 Ticker cyclicTimer;
 
 void setCyclicIRQ() { xTaskNotify(irqHandlerTask, CYCLIC_IRQ, eSetBits); }
@@ -79,6 +78,7 @@ void doHousekeeping() {
 // read battery voltage into global variable
 #if (defined BAT_MEASURE_ADC || defined HAS_PMU || defined HAS_IP5306)
   batt_level = read_battlevel();
+
 #ifdef HAS_PMU
   PMU_showstatus();
 #endif

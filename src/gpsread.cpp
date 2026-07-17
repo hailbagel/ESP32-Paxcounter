@@ -3,7 +3,6 @@
 #include "globals.h"
 #include "gpsread.h"
 
-
 TinyGPSPlus gps;
 bool gps_location_isupdated = false;
 TaskHandle_t GpsTask;
@@ -129,15 +128,15 @@ int gps_init(void) {
 
   GPS_Serial.begin(GPS_SERIAL);
 
-  restoreDefaults();
+  // restoreDefaults();
   delay(100);
 
-  changeBaudrate();
+  // changeBaudrate();
   delay(100);
   GPS_Serial.flush();
-  GPS_Serial.updateBaudRate(GPS_BAUDRATE);
+  // GPS_Serial.updateBaudRate(GPS_BAUDRATE);
 
-  disableNmea();
+  // disableNmea();
 
   return 1;
 } // gps_init()
@@ -146,10 +145,13 @@ int gps_init(void) {
 bool gps_storelocation(gpsStatus_t *gps_store) {
   if (gps.location.isUpdated() || gps_location_isupdated) {
     gps_location_isupdated = false;
-    if (gps.location.isValid() &&
-        (gps.location.age() < 1500)) {
+    if (gps.location.isValid() && (gps.location.age() < 1500)) {
       gps_store->latitude = (int32_t)(gps.location.lat() * 1e6);
       gps_store->longitude = (int32_t)(gps.location.lng() * 1e6);
+
+      ESP_LOGI(TAG, "GPS FIX LAT=%f LON=%f SAT=%u", gps.location.lat(),
+               gps.location.lng(), gps.satellites.value());
+
       gps_store->satellites = (uint8_t)gps.satellites.value();
       gps_store->hdop = (uint16_t)gps.hdop.value();
       gps_store->altitude = (int16_t)gps.altitude.meters();
@@ -216,8 +218,23 @@ void gps_loop(void *pvParameters) {
   // feed GPS decoder with serial NMEA data from GPS device
   while (1) {
     while (cfg.payloadmask & GPS_DATA) {
-      while (GPS_Serial.available())
-        gps.encode(GPS_Serial.read());
+
+      while (GPS_Serial.available()) {
+
+        char c = GPS_Serial.read();
+
+        gps.encode(c);
+      }
+
+      static uint32_t lastLog = 0;
+
+      if (millis() - lastLog > 5000) {
+        lastLog = millis();
+
+        ESP_LOGI(TAG, "GPS valid=%d sats=%u hdop=%u", gps.location.isValid(),
+                 gps.satellites.value(), gps.hdop.value(), gps.location.age(),
+                 gps.location.lat(), gps.location.lng());
+      }
 
       delay(5);
     }
