@@ -31,6 +31,14 @@ haldir = os.path.join (shareddir, "hal")
 # check if hal file is present in source directory
 halconfig = config.get("board", "halfile")
 
+# allow dedicated PlatformIO environments to select a board HAL without
+# changing the repository default board section
+pioenv = env.get("PIOENV")
+if pioenv:
+    envsection = "env:" + pioenv
+    if config.has_option(envsection, "custom_halfile"):
+        halconfig = config.get(envsection, "custom_halfile")
+
 # check if hal file is set by ENV CI_HALFILE
 if os.getenv("CI_HALFILE"):
     # if set, use ENV CI_HALFILE

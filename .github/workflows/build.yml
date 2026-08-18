@@ -48,6 +48,7 @@ jobs:
             ttgofox.h,
             ttgobeam.h,
             ttgobeam10.h,
+            ttgobeam12.h,
             ttgotdisplay.h,
             ttgotwristband.h,
             fipy.h,
@@ -101,6 +102,47 @@ jobs:
         env:
           CI_HALFILE: ${{ matrix.board }}
         run: pio run -e ci
+
+  build-tbeam12-firmware:
+    name: Build T-Beam V1.2 firmware artifact
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v3
+      - name: Cache pip
+        uses: actions/cache@v3
+        with:
+          path: ~/.cache/pip
+          key: ${{ runner.os }}-pip-${{ hashFiles('**/requirements.txt') }}
+          restore-keys: |
+            ${{ runner.os }}-pip-
+      - name: Cache PlatformIO
+        uses: actions/cache@v3
+        with:
+          path: ~/.platformio
+          key: ${{ runner.os }}-${{ hashFiles('**/lockfiles') }}
+      - name: Set up Python
+        uses: actions/setup-python@v4
+        with:
+          python-version: "3.9.13"
+      - name: Install PlatformIO
+        run: |
+          python -m pip install --upgrade pip
+          pip install --upgrade platformio
+      - name: Copy necessary config files
+        run: |
+          cp platformio_orig.ini platformio.ini
+          cp shared/loraconf_sample.h shared/loraconf.h
+          cp shared/ota_sample.conf shared/ota.conf
+          cp shared/paxcounter_orig.conf shared/paxcounter.conf
+      - name: Build T-Beam V1.2
+        run: pio run -e tbeam12
+      - name: Upload T-Beam V1.2 firmware
+        uses: actions/upload-artifact@v3
+        with:
+          name: firmware_ttgobeam12
+          path: .pio/build/tbeam12/firmware_ttgobeam12_v*.bin
+          if-no-files-found: error
 
   build-windows-macos:
     name: Build code on platforms Windows and MAC
