@@ -40,10 +40,10 @@ Reset -> reset device
 #define PMU_SCL 22 // PMU is on I2C bus #2
 #define PMU_INT GPIO_NUM_35 // PMU interrupt
 #define PMU_WIRE Wire1 // use I2C bus #2
-#define PMU_CHG_CURRENT XPOWERS_AXP192_CHG_CUR_1000MA // battery charge current
+#define PMU_CHG_CURRENT XPOWERS_AXP2101_CHG_CUR_1000MA // battery charge current
 // possible values (mA):
 // 100/190/280/360/450/550/630/700/780/880/960/1000/1080/1160/1240/1320
-#define PMU_CHG_CUTOFF XPOWERS_AXP192_CHG_VOL_4V2 // battery charge cutoff
+#define PMU_CHG_CUTOFF XPOWERS_AXP2101_CHG_VOL_4V2 // battery charge cutoff
 // possible values (V):
 // 4V1/4V15/4V2/4V36
 
