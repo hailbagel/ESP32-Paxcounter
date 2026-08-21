@@ -71,6 +71,7 @@ void sendData() {
       count_from_libpax; // copy values from global libpax var
   ESP_LOGD(TAG, "Sending count results: pax=%d / wifi=%d / ble=%d", count.pax,
            count.wifi_count, count.ble_count);
+  usbtelemetry_send_count(count);
 
   while (bitmask) {
     switch (bitmask & mask) {

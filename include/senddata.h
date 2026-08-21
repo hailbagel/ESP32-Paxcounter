@@ -9,6 +9,7 @@
 #include "display.h"
 #include "sdcard.h"
 #include "payload.h"
+#include "usbtelemetry.h"
 
 void SendPayload(uint8_t port);
 void sendData(void);
