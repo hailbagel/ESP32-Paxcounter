@@ -113,6 +113,7 @@ void setup() {
   // mute logs completely by redirecting them to silence function
   esp_log_level_set("*", ESP_LOG_NONE);
 #endif
+  init_usbtelemetry();
 
 // initialize SD interface and mount SD card, if present
 #if (HAS_SDCARD)
