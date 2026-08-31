@@ -103,8 +103,8 @@ jobs:
           CI_HALFILE: ${{ matrix.board }}
         run: pio run -e ci
 
-  build-tbeam12-firmware:
-    name: Build T-Beam V1.2 firmware artifact
+  build-tbeam12-usb-validation-firmware:
+    name: Build T-Beam V1.2 USB validation firmware artifact
     runs-on: ubuntu-latest
 
     steps:
@@ -135,13 +135,13 @@ jobs:
           cp shared/loraconf_sample.h shared/loraconf.h
           cp shared/ota_sample.conf shared/ota.conf
           cp shared/paxcounter_orig.conf shared/paxcounter.conf
-      - name: Build T-Beam V1.2
-        run: pio run -e tbeam12
-      - name: Upload T-Beam V1.2 firmware
+      - name: Build T-Beam V1.2 USB validation
+        run: pio run -e tbeam12-usb-validation
+      - name: Upload T-Beam V1.2 USB validation firmware
         uses: actions/upload-artifact@v4
         with:
-          name: firmware_ttgobeam12
-          path: .pio/build/tbeam12/firmware_ttgobeam12_v*.bin
+          name: firmware_ttgobeam12_usb_validation
+          path: .pio/build/tbeam12-usb-validation/firmware_ttgobeam12_usb_validation_v*.bin
           if-no-files-found: error
 
   build-windows-macos:
