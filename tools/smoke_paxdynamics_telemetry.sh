@@ -3,7 +3,7 @@ set -euo pipefail
 
 usage() {
   cat <<'EOF'
-Submit and verify one simulated PaxDynamics telemetry measurement.
+Check PaxDynamics health, then submit and verify one simulated measurement.
 
 Usage:
   PAXDYNAMICS_API_URL=https://<deployed-host>/api/measurements \
@@ -11,9 +11,10 @@ Usage:
   ./tools/smoke_paxdynamics_telemetry.sh
 
 PAXDYNAMICS_API_URL may also be the deployment base URL; /api/measurements is
-appended automatically. The script sends a uniquely identified zero-count
-measurement, fetches /api/measurements, and prints PASS only when that exact
-device_id and boot_id are present in the returned JSON.
+appended automatically. The script first checks /health, sends a uniquely
+identified zero-count measurement, fetches /api/measurements, and prints PASS
+only when the health check succeeds and that exact device_id and boot_id are
+present in the returned JSON.
 EOF
 }
 
@@ -40,10 +41,12 @@ for dependency in curl jq; do
   fi
 done
 
-api_url="${PAXDYNAMICS_API_URL%/}"
-if [[ "$api_url" != */api/measurements ]]; then
-  api_url="${api_url}/api/measurements"
+base_url="${PAXDYNAMICS_API_URL%/}"
+if [[ "$base_url" == */api/measurements ]]; then
+  base_url="${base_url%/api/measurements}"
 fi
+health_url="${base_url}/health"
+api_url="${base_url}/api/measurements"
 
 run_epoch="$(date +%s)"
 device_id="paxdynamics-smoke-${run_epoch}-$$"
@@ -53,12 +56,29 @@ payload="$(printf \
   '{"v":1,"type":"measurement","device_id":"%s","boot_id":"%s","seq":%s,"uptime_ms":0,"pax":0,"wifi":0,"ble":0,"fw":"paxdynamics-smoke","source":"simulated-smoke-test"}' \
   "$device_id" "$boot_id" "$sequence")"
 
+health_response="$(mktemp)"
 post_response="$(mktemp)"
 get_response="$(mktemp)"
 cleanup() {
-  rm -f -- "$post_response" "$get_response"
+  rm -f -- "$health_response" "$post_response" "$get_response"
 }
 trap cleanup EXIT
+
+echo "CHECK health at $health_url"
+if ! health_status="$(curl --silent --show-error \
+  --output "$health_response" \
+  --write-out '%{http_code}' \
+  --request GET \
+  "$health_url")"; then
+  echo "FAIL: health check could not reach the PaxDynamics API." >&2
+  exit 1
+fi
+
+if [[ "$health_status" != 2* ]]; then
+  echo "FAIL: health check returned HTTP $health_status." >&2
+  sed -n '1,20p' "$health_response" >&2
+  exit 1
+fi
 
 echo "POST simulated zero-count measurement to $api_url"
 if ! post_status="$(curl --silent --show-error \
@@ -105,4 +125,4 @@ if ! jq --exit-status \
   exit 1
 fi
 
-echo "PASS: verified simulated measurement $device_id/$boot_id in /api/measurements"
+echo "PASS: health check succeeded and simulated measurement $device_id/$boot_id was verified in /api/measurements"
