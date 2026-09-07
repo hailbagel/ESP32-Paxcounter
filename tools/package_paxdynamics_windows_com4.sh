@@ -4,7 +4,7 @@ set -euo pipefail
 ENV_NAME="${ENV_NAME:-tbeam12-usb-validation}"
 PACKAGE_NAME="${PACKAGE_NAME:-VUT-143-paxdynamics-windows-com4-gateway-final}"
 OUTPUT_ROOT="${OUTPUT_ROOT:-.paperclip-build/artifact}"
-INGEST_URL="${INGEST_URL:-https://paxdynamics.srv1878172.hstgr.cloud/api/measurements}"
+INGEST_URL="${INGEST_URL:-https://paxdynamics.srv1951760.hstgr.cloud/api/measurements}"
 PORT_NAME="${PORT_NAME:-COM4}"
 BAUD_RATE="${BAUD_RATE:-115200}"
 FLASH_BAUD="${FLASH_BAUD:-921600}"

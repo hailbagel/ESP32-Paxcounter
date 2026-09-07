@@ -1,7 +1,7 @@
 param(
   [string]$TaskName = "PaxDynamics COM4 Gateway",
   [string]$PortName = "COM4",
-  [string]$IngestUrl = "https://paxdynamics.srv1878172.hstgr.cloud/api/measurements",
+  [string]$IngestUrl = "https://paxdynamics.srv1951760.hstgr.cloud/api/measurements",
   [int]$BaudRate = 115200
 )
 
