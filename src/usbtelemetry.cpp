@@ -13,6 +13,8 @@ static uint32_t sequenceNumber = 0;
 void init_usbtelemetry(void) {
   Serial.begin(115200);
   snprintf(bootId, sizeof(bootId), "%08lx", (unsigned long)esp_random());
+  const struct count_payload_t count = {};
+  usbtelemetry_send_count(count);
 }
 
 void usbtelemetry_send_count(const struct count_payload_t &count) {
